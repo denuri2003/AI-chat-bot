@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FashionAI Chatbot</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="chat-container">
+    <h1>👗 FashionAI Chatbot</h1>
+    <div id="chat-box"></div>
+
+    <div class="input-area">
+      <input type="text" id="user-input" placeholder="Ask me about fashion...">
+      <button onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <script>
+    async function sendMessage() {
+      const userInput = document.getElementById("user-input");
+      const chatBox = document.getElementById("chat-box");
+
+      const userMsg = userInput.value.trim();
+      if (userMsg === "") return;
+
+      // Show user's message
+      chatBox.innerHTML += `<div class='user'>🧍‍♀️ You: ${escapeHtml(userMsg)}</div>`;
+      userInput.value = "";
+
+      // Show a temporary loading indicator
+      const loadingId = `loading-${Date.now()}`;
+      chatBox.innerHTML += `<div id='${loadingId}' class='bot'>🤖 FashionAI: <em>typing...</em></div>`;
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      // Send as URL-encoded form data
+      const form = new URLSearchParams();
+      form.append('msg', userMsg);
+
+      const response = await fetch('/get', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: form.toString()
+      });
+
+      let data;
+      let replyText = 'Sorry, no reply.';
+      try {
+        // Try parsing JSON first
+        data = await response.json();
+        replyText = data && (data.reply || data) || replyText;
+      } catch (e) {
+        // If JSON parsing fails, read raw text to show server output (helps debugging)
+        try {
+          const raw = await response.text();
+          // show raw server response so you can see HTML or error messages
+          replyText = raw || 'Sorry, something went wrong (no response text).';
+        } catch (e2) {
+          replyText = 'Sorry, something went wrong parsing the response.';
+        }
+      }
+
+      // Replace loading indicator with actual reply, preserving newlines
+      const replyHtml = `<div class='bot'>🤖 FashionAI: ${nl2br(escapeHtml(String(replyText)))}</div>`;
+      const loadingElem = document.getElementById(loadingId);
+      if (loadingElem) loadingElem.outerHTML = replyHtml;
+      else chatBox.innerHTML += replyHtml;
+
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    // simple helper to convert newlines to <br>
+    function nl2br(str) {
+      return str.replace(/\n/g, '<br>');
+    }
+
+    // basic escaping to avoid HTML injection from product strings
+    function escapeHtml(unsafe) {
+      return unsafe
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
